@@ -110,7 +110,22 @@
     function fields(x) { if (tab === 'clients') return `<label class="field">Имя<input name="name" value="${x.name || ''}" required></label><label class="field">Телефон<input name="phone" value="${x.phone || ''}></label><label class="field full">Заметка<textarea name="note">${x.note || ''}</textarea></label>`; if (tab === 'requests') return `<label class="field">ID клиента<input name="client_id" type="number" value="${x.client_id || ''}" required></label><label class="field">Сумма<input name="amount" type="number" value="${x.amount || 0}"></label><label class="field full">Описание<input name="title" value="${x.title || ''}" required></label><label class="field">Статус<select name="status"><option>new</option><option>in_progress</option><option>done</option></select></label>`; if (tab === 'tasks') return `<label class="field full">Текст задачи<input name="text" placeholder="Позвонить клиенту и уточнить заказ" value="${x.text || ''}" required></label><label class="field">Срок<input name="due_at" placeholder="2026-09-04 14:30" value="${x.due_at || ''}" required></label><label class="field">Telegram ID исполнителя<input name="assignee_id" type="number" value="${x.assignee_id || ''}"></label>`; return `<label class="field">Telegram ID<input name="id" type="number" value="${x.id || ''}" required></label><label class="field">Имя<input name="name" value="${x.full_name || ''}"></label><label class="field">Роль<select name="role"><option>manager</option><option>staff</option><option>admin</option></select></label>`; }
     function edit(id) { editId = id; openForm((data[tab] || []).find(row => row.id == id)); }
     function closeForm() { $('#formPanel').classList.add('hidden'); $('#formPanel').innerHTML = ''; editId = 0; }
-    async function save(event) { event.preventDefault(); const body = Object.fromEntries(new FormData(event.target)); if (editId) body.id = editId; const response = await api('admin/' + tab, { method: editId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!response.ok) return alert('Ошибка сохранения'); closeForm(); load(); }
+    async function save(event) {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(event.target));
+      if (editId) body.id = editId;
+      const response = await api('admin/' + tab, { method: editId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!response.ok) {
+        let message = 'Не удалось сохранить запись.';
+        try { const result = await response.json(); if (result.error) message = result.error; } catch (_) { }
+        let error = document.querySelector('#formError');
+        if (!error) { error = document.createElement('p'); error.id = 'formError'; error.className = 'error'; event.target.appendChild(error); }
+        error.textContent = message;
+        return;
+      }
+      closeForm();
+      load();
+    }
     async function removeItem(id) { if (!confirm('Удалить запись?')) return; await api('admin/' + tab + '?id=' + id, { method: 'DELETE' }); load(); }
 
     const originalOpenForm = openForm;
