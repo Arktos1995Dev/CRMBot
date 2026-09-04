@@ -1,1 +1,119 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRM</title><style>body{font:16px system-ui;margin:0;background:#f4f6f8;color:#17202a}.layout{display:flex;min-height:100vh}.side{width:220px;background:#17202a;color:white;padding:22px}.side button{display:block;width:100%;text-align:left;background:none;color:#dbe4eb;border:0;padding:12px;border-radius:8px}.side button.active{background:#229ed9;color:white}.main{flex:1;padding:25px}.card,.form{background:white;border-radius:10px;padding:14px;margin:8px 0}.card{display:flex;justify-content:space-between}.form{max-width:650px}.form input,.form select,.form textarea,#q,#login input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:11px;border:1px solid #ccd6dd;border-radius:8px}.primary{background:#229ed9;color:white;border:0;padding:10px;border-radius:8px}.danger{background:#fee;color:#b22;border:0;padding:8px;border-radius:8px}.error{color:#b22}.hidden{display:none}</style><div id="login"><h2>Вход</h2><input id="loginName" placeholder="Логин или Telegram ID"><input id="password" type="password" placeholder="Пароль"><button class="primary" onclick="login()">Войти</button><p id="err" class="error"></p></div><div id="app" class="layout hidden"><aside class="side"><h2>CRM</h2><button data-t="clients">👥 Клиенты</button><button data-t="requests">📋 Заявки</button><button data-t="tasks">✅ Задачи</button><button data-t="staff">⚙️ Сотрудники</button><button onclick="logout()">🚪 Выйти</button></aside><main class="main"><h1>CRM <small id="role"></small></h1><button class="primary" onclick="openForm()">Добавить</button><input id="q" placeholder="Поиск по текущему разделу" oninput="render()"><section id="form"></section><section id="out"></section></main></div><script>let data={},tab='clients',editId=0;const $=x=>document.querySelector(x);async function showApp(u){$('#role').textContent='— '+u.role;$('#login').classList.add('hidden');$('#app').classList.remove('hidden');await load()}async function login(){let r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({login:$('#loginName').value.trim(),password:$('#password').value})});if(!r.ok){$('#err').textContent='Неверный логин или пароль';return}showApp((await r.json()).user)}async function load(){let r=await fetch('/api/admin/dashboard',{credentials:'include'});if(r.status===401)return logout();data=await r.json();render()}async function restore(){let r=await fetch('/api/auth/me',{credentials:'include'});if(r.ok)showApp((await r.json()).user)}async function logout(){await fetch('/api/auth/logout',{method:'POST',credentials:'include'});location.reload()}function render(){let q=$('#q').value.toLowerCase(),a=(data[tab]||[]).filter(x=>JSON.stringify(x).toLowerCase().includes(q));$('#out').innerHTML=a.map(x=>`<div class="card"><span><b>#${x.id} ${x.name||x.title||x.text||x.full_name}</b><br><small>${x.phone||x.client||x.due_at||x.status||x.role||''}</small></span><span><button onclick="edit(${x.id})">Редактировать</button><button class="danger" onclick="removeItem(${x.id})">Удалить</button></span></div>`).join('')||'<p>Нет данных</p>'}function edit(id){editId=id;openForm((data[tab]||[]).find(x=>x.id==id))}function openForm(x={}){$('#form').innerHTML=`<div class="form"><h2>${editId?'Редактировать':'Добавить'}: ${tab}</h2><form onsubmit="save(event)">${tab==='clients'?`<input name="name" placeholder="Имя клиента, например Иван Петров" value="${x.name||''}" required><input name="phone" placeholder="Телефон, например +79990000000" value="${x.phone||''}"><textarea name="note" placeholder="Заметка о клиенте">${x.note||''}</textarea>`:tab==='requests'?`<input name="client_id" type="number" placeholder="ID клиента" value="${x.client_id||''}" required><input name="title" placeholder="Описание заявки или услуги" value="${x.title||''}" required><input name="amount" type="number" step="0.01" placeholder="Сумма заказа" value="${x.amount||0}"><select name="status"><option>new</option><option>in_progress</option><option>done</option></select>`:tab==='tasks'?`<input name="text" placeholder="Например: Позвонить клиенту и уточнить заказ" value="${x.text||''}" required><input name="due_at" placeholder="2026-09-04 14:30" value="${x.due_at||''}" required><input name="assignee_id" type="number" placeholder="Telegram ID исполнителя" value="${x.assignee_id||''}">`:`<input name="id" type="number" placeholder="Telegram ID сотрудника" value="${x.id||''}" required><input name="name" placeholder="Имя сотрудника" value="${x.full_name||''}"><select name="role"><option>manager</option><option>staff</option><option>admin</option></select>`}<button class="primary">Сохранить</button><button type="button" onclick="closeForm()">Отмена</button></form></div>`}function closeForm(){$('#form').innerHTML='';editId=0}async function save(e){e.preventDefault();let b=Object.fromEntries(new FormData(e.target));if(editId)b.id=editId;let r=await fetch('/api/admin/'+tab,{method:editId?'PATCH':'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(b)});if(!r.ok)return alert('Ошибка сохранения');closeForm();load()}async function removeItem(id){if(!confirm('Удалить запись?'))return;await fetch('/api/admin/'+tab+'?id='+id,{method:'DELETE',credentials:'include'});load()}document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.remove('active'));b.classList.add('active');closeForm();render()});restore();</script>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM — Администратор</title>
+  <style>
+    :root { font: 15px system-ui, sans-serif; color: #17202a; background: #f4f6f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 230px; padding: 22px 14px; color: #fff; background: #17202a; flex-shrink: 0; }
+    .brand { padding: 0 12px 24px; font-size: 24px; font-weight: 700; }
+    .nav-button { display: block; width: 100%; margin: 3px 0; padding: 12px; color: #dbe4eb; background: transparent; border: 0; border-radius: 8px; text-align: left; font: inherit; cursor: pointer; }
+    .nav-button:hover, .nav-button.active { color: #fff; background: #229ed9; }
+    .main { width: 100%; max-width: 1100px; padding: 28px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .toolbar h1 { margin: 0 auto 0 0; }
+    input, select, textarea { width: 100%; padding: 11px; border: 1px solid #ccd6dd; border-radius: 8px; font: inherit; }
+    .search { width: 240px; }
+    button { font: inherit; cursor: pointer; }
+    .primary, .secondary, .edit, .danger { padding: 10px 14px; border-radius: 8px; }
+    .primary { color: #fff; background: #229ed9; border: 0; }
+    .primary:hover { background: #168ac2; }
+    .secondary { color: #47545d; background: #eef1f3; border: 0; }
+    .secondary:hover { background: #dfe5e8; }
+    .edit { color: #1673a5; background: #e8f3fb; border: 1px solid #b9dcef; }
+    .edit:hover { background: #d5ebf8; }
+    .danger { color: #b42318; background: #ffe8e8; border: 1px solid #f3bcbc; }
+    .danger:hover { background: #ffdada; }
+    .card, .form-panel { padding: 16px; margin: 9px 0; background: #fff; border: 1px solid #e1e7eb; border-radius: 12px; }
+    .card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .muted { color: #71808d; font-size: 13px; }
+    .form-panel { max-width: 680px; }
+    .form-panel h2 { margin-top: 0; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .form-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .login-overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #0008; }
+    .login-box { width: min(370px, calc(100% - 30px)); padding: 26px; background: #fff; border-radius: 12px; box-shadow: 0 8px 30px #0003; }
+    .login-box input { margin: 7px 0; }
+    .error { padding: 9px; color: #b42318; background: #ffe8e8; border-radius: 8px; }
+    .hidden { display: none !important; }
+    @media (max-width: 700px) { .sidebar { width: 68px; padding: 16px 8px; } .brand { font-size: 0; } .brand::after { content: 'CRM'; font-size: 18px; } .nav-button { font-size: 0; text-align: center; } .nav-button::first-letter { font-size: 20px; } .main { padding: 16px; } .search { width: 100%; } .form-grid { grid-template-columns: 1fr; } .field.full { grid-column: auto; } .card { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <div id="loginOverlay" class="login-overlay">
+    <form id="loginForm" class="login-box">
+      <h2>Вход в CRM</h2>
+      <input id="loginName" placeholder="Логин или Telegram ID" required>
+      <input id="password" type="password" placeholder="Пароль" required>
+      <p id="loginError" class="error hidden"></p>
+      <button class="primary" type="submit">Войти</button>
+    </form>
+  </div>
+
+  <div id="app" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand">CRM</div>
+      <button class="nav-button active" data-tab="clients">👥 Клиенты</button>
+      <button class="nav-button" data-tab="requests">📋 Заявки</button>
+      <button class="nav-button" data-tab="tasks">✅ Задачи</button>
+      <button class="nav-button" data-tab="staff">⚙️ Сотрудники</button>
+      <button class="nav-button" id="logoutButton">🚪 Выйти</button>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <h1 id="pageTitle">Клиенты <span id="role" class="muted"></span></h1>
+        <input id="search" class="search" placeholder="Поиск" autocomplete="off">
+        <button id="addButton" class="primary">Добавить</button>
+      </div>
+      <section id="formPanel" class="form-panel hidden"></section>
+      <section id="content"></section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const labels = { clients: 'Клиенты', requests: 'Заявки', tasks: 'Задачи', staff: 'Сотрудники' };
+    let data = {}, tab = 'clients', editId = 0;
+
+    async function api(path, options = {}) {
+      return fetch('/api/' + path, { ...options, credentials: 'include', headers: { ...options.headers || {} } });
+    }
+
+    async function login(event) {
+      event.preventDefault();
+      const response = await fetch('/api/auth/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: $('#loginName').value.trim(), password: $('#password').value }) });
+      if (!response.ok) { $('#loginError').textContent = 'Неверный логин или пароль'; $('#loginError').classList.remove('hidden'); return; }
+      const result = await response.json();
+      showApp(result.user);
+    }
+
+    async function restoreSession() {
+      const response = await fetch('/api/auth/me', { credentials: 'include' });
+      if (response.ok) showApp((await response.json()).user);
+    }
+
+    function showApp(user) { $('#role').textContent = '— ' + user.role; $('#loginOverlay').classList.add('hidden'); $('#app').classList.remove('hidden'); load(); }
+    async function logout() { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); location.reload(); }
+
+    async function load() { const response = await api('admin/dashboard'); if (response.status === 401) return logout(); data = await response.json(); render(); }
+    function render() { const query = $('#search').value.toLowerCase(); const rows = (data[tab] || []).filter(row => JSON.stringify(row).toLowerCase().includes(query)); $('#pageTitle').firstChild.textContent = labels[tab] + ' '; $('#content').innerHTML = rows.map(row => `<article class="card"><span><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><span class="muted">${row.phone || row.client || row.due_at || row.status || row.role || ''}</span></span><span class="card-actions"><button class="edit" onclick="edit(${row.id})">Редактировать</button><button class="danger" onclick="removeItem(${row.id})">Удалить</button></span></article>`).join('') || '<p class="muted">Нет данных</p>'; }
+
+    function openForm(row = {}) { $('#formPanel').classList.remove('hidden'); $('#formPanel').innerHTML = `<h2>${row.id ? 'Редактировать' : 'Добавить'}: ${labels[tab]}</h2><form id="recordForm"><div class="form-grid">${fields(row)}</div><div class="form-actions"><button class="primary">Сохранить</button><button type="button" class="secondary" id="cancelButton">Отмена</button></div></form>`; $('#recordForm').onsubmit = save; $('#cancelButton').onclick = closeForm; }
+    function fields(x) { if (tab === 'clients') return `<label class="field">Имя<input name="name" value="${x.name || ''}" required></label><label class="field">Телефон<input name="phone" value="${x.phone || ''}></label><label class="field full">Заметка<textarea name="note">${x.note || ''}</textarea></label>`; if (tab === 'requests') return `<label class="field">ID клиента<input name="client_id" type="number" value="${x.client_id || ''}" required></label><label class="field">Сумма<input name="amount" type="number" value="${x.amount || 0}"></label><label class="field full">Описание<input name="title" value="${x.title || ''}" required></label><label class="field">Статус<select name="status"><option>new</option><option>in_progress</option><option>done</option></select></label>`; if (tab === 'tasks') return `<label class="field full">Текст задачи<input name="text" placeholder="Позвонить клиенту и уточнить заказ" value="${x.text || ''}" required></label><label class="field">Срок<input name="due_at" placeholder="2026-09-04 14:30" value="${x.due_at || ''}" required></label><label class="field">Telegram ID исполнителя<input name="assignee_id" type="number" value="${x.assignee_id || ''}"></label>`; return `<label class="field">Telegram ID<input name="id" type="number" value="${x.id || ''}" required></label><label class="field">Имя<input name="name" value="${x.full_name || ''}"></label><label class="field">Роль<select name="role"><option>manager</option><option>staff</option><option>admin</option></select></label>`; }
+    function edit(id) { editId = id; openForm((data[tab] || []).find(row => row.id == id)); }
+    function closeForm() { $('#formPanel').classList.add('hidden'); $('#formPanel').innerHTML = ''; editId = 0; }
+    async function save(event) { event.preventDefault(); const body = Object.fromEntries(new FormData(event.target)); if (editId) body.id = editId; const response = await api('admin/' + tab, { method: editId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!response.ok) return alert('Ошибка сохранения'); closeForm(); load(); }
+    async function removeItem(id) { if (!confirm('Удалить запись?')) return; await api('admin/' + tab + '?id=' + id, { method: 'DELETE' }); load(); }
+
+    $('#loginForm').onsubmit = login; $('#logoutButton').onclick = logout; $('#search').oninput = render; $('#addButton').onclick = () => openForm(); document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => { tab = button.dataset.tab; document.querySelectorAll('[data-tab]').forEach(item => item.classList.remove('active')); button.classList.add('active'); closeForm(); render(); }); restoreSession();
+  </script>
+</body>
+</html>
