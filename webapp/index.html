@@ -1,1 +1,97 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRM</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>body{font-family:system-ui;margin:0;padding:16px;color:var(--tg-theme-text-color);background:var(--tg-theme-bg-color)}h1{font-size:24px}.tabs{display:flex;gap:8px;overflow:auto}button{border:0;border-radius:12px;padding:11px 14px;background:var(--tg-theme-secondary-bg-color);color:inherit}.active{background:var(--tg-theme-button-color);color:var(--tg-theme-button-text-color)}.card{padding:14px;border-radius:16px;background:var(--tg-theme-secondary-bg-color);margin:8px 0}.muted{opacity:.6;font-size:13px}.empty{text-align:center;padding:35px;opacity:.6}</style></head><body><h1>CRM <span id="user" class="muted"></span></h1><div class="tabs"><button class="active" data-tab="clients">Клиенты</button><button data-tab="requests">Заявки</button><button data-tab="tasks">Задачи</button></div><div id="content"></div><script>const tg=window.Telegram.WebApp;tg.ready();tg.expand();let data={};const headers={'X-Telegram-Init-Data':tg.initData};async function load(){const r=await fetch('/api/dashboard',{headers});if(!r.ok){content.innerHTML='<div class="empty">Откройте Mini App из Telegram</div>';return}data=await r.json();user.textContent=data.user.first_name||'';render('clients')}function render(tab){document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));let a=data[tab]||[];content.innerHTML=a.length?a.map(x=>`<div class="card"><b>${x.name||x.title||x.text}</b><div class="muted">${x.phone||x.client||x.due_at||x.status||''}</div></div>`).join(''):'<div class="empty">Пока пусто</div>'}document.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>render(x.dataset.tab));load();</script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: var(--tg-theme-text-color); background: var(--tg-theme-bg-color); }
+    h1 { font-size: 24px; }
+    button { border: 0; border-radius: 12px; padding: 11px 14px; color: inherit; background: var(--tg-theme-secondary-bg-color); cursor: pointer; }
+    .primary, .active { color: var(--tg-theme-button-text-color); background: var(--tg-theme-button-color); }
+    .tabs { display: flex; gap: 8px; overflow: auto; margin: 16px 0; }
+    .card { padding: 14px; margin: 8px 0; border-radius: 16px; background: var(--tg-theme-secondary-bg-color); }
+    .muted { opacity: .6; font-size: 13px; }
+    .empty { padding: 35px; text-align: center; opacity: .6; }
+    #loginButton { margin: 12px 0; }
+    #error { color: #d33; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>CRM <span id="user" class="muted"></span></h1>
+  <button id="loginButton" class="primary">🔐 Войти через Telegram</button>
+  <p id="error" class="hidden"></p>
+  <section id="app" hidden>
+    <div class="tabs">
+      <button class="active" data-tab="clients">Клиенты</button>
+      <button data-tab="requests">Заявки</button>
+      <button data-tab="tasks">Задачи</button>
+    </div>
+    <div id="content"></div>
+  </section>
+  <script>
+    const tg = window.Telegram.WebApp;
+    const loginButton = document.querySelector('#loginButton');
+    const app = document.querySelector('#app');
+    const content = document.querySelector('#content');
+    const error = document.querySelector('#error');
+    let data = {};
+
+    tg.ready();
+    tg.expand();
+
+    async function login() {
+      loginButton.disabled = true;
+      loginButton.textContent = 'Выполняется вход...';
+      const response = await fetch('/api/auth/telegram', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData })
+      });
+      if (!response.ok) {
+        error.textContent = 'Не удалось выполнить вход через Telegram.';
+        error.classList.remove('hidden');
+        loginButton.disabled = false;
+        loginButton.textContent = '🔐 Войти через Telegram';
+        return;
+      }
+      const result = await response.json();
+      document.querySelector('#user').textContent = `— ${result.user.role}`;
+      loginButton.hidden = true;
+      app.hidden = false;
+      await load();
+    }
+
+    async function load() {
+      const response = await fetch('/api/dashboard', {
+        credentials: 'include',
+        headers: { 'X-Telegram-Init-Data': tg.initData }
+      });
+      if (!response.ok) {
+        content.innerHTML = '<div class="empty">Нет доступа к CRM.</div>';
+        return;
+      }
+      data = await response.json();
+      render('clients');
+    }
+
+    function render(tab) {
+      document.querySelectorAll('[data-tab]').forEach((button) => {
+        button.classList.toggle('active', button.dataset.tab === tab);
+      });
+      const rows = data[tab] || [];
+      content.innerHTML = rows.length
+        ? rows.map((row) => `<div class="card"><b>${row.name || row.title || row.text}</b><div class="muted">${row.phone || row.client || row.due_at || row.status || ''}</div></div>`).join('')
+        : '<div class="empty">Пока пусто</div>';
+    }
+
+    loginButton.addEventListener('click', login);
+    document.querySelectorAll('[data-tab]').forEach((button) => {
+      button.addEventListener('click', () => render(button.dataset.tab));
+    });
+  </script>
+</body>
+</html>
