@@ -14,15 +14,12 @@
     .card { padding: 14px; margin: 8px 0; border-radius: 16px; background: var(--tg-theme-secondary-bg-color); }
     .muted { opacity: .6; font-size: 13px; }
     .empty { padding: 35px; text-align: center; opacity: .6; }
-    #loginButton { margin: 12px 0; }
     #error { color: #d33; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
   <h1>CRM <span id="user" class="muted"></span></h1>
-  <button id="loginButton" class="primary">🔐 Войти через Telegram</button>
-  <p id="error" class="hidden"></p>
   <section id="app" hidden>
     <div class="tabs">
       <button class="active" data-tab="clients">Клиенты</button>
@@ -33,18 +30,14 @@
   </section>
   <script>
     const tg = window.Telegram.WebApp;
-    const loginButton = document.querySelector('#loginButton');
     const app = document.querySelector('#app');
     const content = document.querySelector('#content');
-    const error = document.querySelector('#error');
     let data = {};
 
     tg.ready();
     tg.expand();
 
     async function login() {
-      loginButton.disabled = true;
-      loginButton.textContent = 'Выполняется вход...';
       const response = await fetch('/api/auth/telegram', {
         method: 'POST',
         credentials: 'include',
@@ -52,15 +45,11 @@
         body: JSON.stringify({ initData: tg.initData })
       });
       if (!response.ok) {
-        error.textContent = 'Не удалось выполнить вход через Telegram.';
-        error.classList.remove('hidden');
-        loginButton.disabled = false;
-        loginButton.textContent = '🔐 Войти через Telegram';
+        content.innerHTML = '<div class="empty">Не удалось выполнить автоматический вход через Telegram.</div>';
         return;
       }
       const result = await response.json();
       document.querySelector('#user').textContent = `— ${result.user.role}`;
-      loginButton.hidden = true;
       app.hidden = false;
       await load();
     }
@@ -88,10 +77,10 @@
         : '<div class="empty">Пока пусто</div>';
     }
 
-    loginButton.addEventListener('click', login);
     document.querySelectorAll('[data-tab]').forEach((button) => {
       button.addEventListener('click', () => render(button.dataset.tab));
     });
+    login();
   </script>
 </body>
 </html>
