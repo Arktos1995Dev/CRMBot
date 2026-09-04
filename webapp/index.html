@@ -45,7 +45,8 @@
         body: JSON.stringify({ initData: tg.initData })
       });
       if (!response.ok) {
-        content.innerHTML = '<div class="empty">Не удалось выполнить автоматический вход через Telegram.</div>';
+        app.hidden = false;
+        content.innerHTML = '<div class="empty">Откройте Mini App через кнопку бота в Telegram. Если ошибка сохраняется, обновите приложение.</div>';
         return;
       }
       const result = await response.json();

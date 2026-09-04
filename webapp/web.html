@@ -1,4 +1,132 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRM — Вход</title><style>body{font:16px system-ui;margin:0;padding:30px;background:#f4f6f8;color:#17202a}.box{max-width:760px;margin:auto;background:#fff;border-radius:14px;padding:24px}.login{max-width:360px;margin:15vh auto}.input{display:block;width:100%;box-sizing:border-box;padding:12px;margin:9px 0;border:1px solid #ccd6dd;border-radius:8px}.primary{padding:11px 16px;border:0;border-radius:8px;background:#229ed9;color:#fff}.tabs{display:flex;gap:8px;margin:20px 0}.tab{padding:10px;border:0;border-radius:8px}.active{background:#229ed9;color:#fff}.card{padding:14px;margin:8px 0;background:#f4f6f8;border-radius:10px}.error{color:#b42318}</style></head>
-<body><section id="login" class="box login"><h2>Вход в CRM</h2><input id="name" class="input" placeholder="Логин или Telegram ID"><input id="pass" class="input" type="password" placeholder="Пароль"><button id="loginBtn" class="primary">Войти</button><p id="error" class="error"></p></section><main id="app" class="box" hidden><h1>CRM <small id="role"></small></h1><button onclick="logout()">Выйти</button><div class="tabs"><button class="tab active" data-tab="clients">Клиенты</button><button class="tab" data-tab="requests">Заявки</button><button class="tab" data-tab="tasks">Задачи</button></div><div id="content"></div></main><script>let data={},tab='clients';const $=x=>document.querySelector(x);async function login(){let r=await fetch('/api/auth/login',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('#name').value.trim(),password:$('#pass').value})});if(!r.ok){$('#error').textContent='Неверный логин или пароль';return}let u=await r.json();$('#login').hidden=true;$('#app').hidden=false;$('#role').textContent='— '+u.user.role;load()}async function restore(){let r=await fetch('/api/auth/me',{credentials:'include'});if(r.ok){let u=await r.json();$('#login').hidden=true;$('#app').hidden=false;$('#role').textContent='— '+u.user.role;load()}}async function load(){let r=await fetch('/api/admin/dashboard',{credentials:'include'});if(!r.ok)return;data=await r.json();render()}function render(){let a=data[tab]||[];$('#content').innerHTML=a.map(x=>`<div class="card"><b>#${x.id} ${x.name||x.title||x.text||x.full_name}</b><br><small>${x.phone||x.client||x.due_at||x.status||x.role||''}</small></div>`).join('')||'<p>Нет данных</p>'}async function logout(){await fetch('/api/auth/logout',{method:'POST',credentials:'include'});location.reload()}$('#loginBtn').onclick=login;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});restore();</script></body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRM — Web</title>
+  <style>
+    body { margin: 0; padding: 24px; font: 16px system-ui, sans-serif; color: #17202a; background: #f4f6f8; }
+    .box { max-width: 850px; margin: auto; padding: 24px; background: #fff; border-radius: 14px; }
+    .login { max-width: 360px; margin: 12vh auto; }
+    input { display: block; width: 100%; box-sizing: border-box; padding: 12px; margin: 8px 0; border: 1px solid #ccd6dd; border-radius: 8px; font: inherit; }
+    button { padding: 10px 15px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; }
+    .primary { color: #fff; background: #229ed9; }
+    .secondary { color: #47545d; background: #e9eef2; }
+    .tabs { display: flex; gap: 8px; margin: 20px 0; }
+    .tab.active { color: #fff; background: #229ed9; }
+    .card { padding: 14px; margin: 8px 0; border-radius: 10px; background: #f4f6f8; }
+    .password-box { margin: 20px 0; padding: 16px; border: 1px solid #e1e7eb; border-radius: 10px; }
+    .success { color: #18794e; }
+    .error { color: #b42318; }
+  </style>
+</head>
+<body>
+  <section id="login" class="box login">
+    <h2>Вход в CRM</h2>
+    <form id="loginForm">
+      <input id="loginName" placeholder="Логин или Telegram ID" required>
+      <input id="loginPassword" type="password" placeholder="Пароль" required>
+      <button class="primary" type="submit">Войти</button>
+    </form>
+    <p id="loginMessage" class="error"></p>
+  </section>
+
+  <main id="app" class="box" hidden>
+    <h1>CRM <small id="role"></small></h1>
+    <button id="logoutButton" class="secondary">Выйти</button>
+
+    <section class="password-box">
+      <h2>Смена пароля</h2>
+      <form id="passwordForm">
+        <input id="newPassword" type="password" placeholder="Новый пароль, минимум 8 символов" required>
+        <input id="confirmPassword" type="password" placeholder="Повторите новый пароль" required>
+        <button class="primary" type="submit">Сменить пароль</button>
+      </form>
+      <p id="passwordMessage"></p>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="clients">Клиенты</button>
+      <button class="tab" data-tab="requests">Заявки</button>
+      <button class="tab" data-tab="tasks">Задачи</button>
+    </div>
+    <section id="content"></section>
+  </main>
+
+  <script>
+    let data = {};
+    let currentTab = 'clients';
+
+    const $ = (selector) => document.querySelector(selector);
+
+    async function api(path, options = {}) {
+      return fetch(`/api/${path}`, {
+        ...options,
+        credentials: 'include',
+        headers: { ...options.headers || {} }
+      });
+    }
+
+    async function login(event) {
+      event.preventDefault();
+      const response = await api('auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          login: $('#loginName').value.trim(),
+          password: $('#loginPassword').value
+        })
+      });
+      if (!response.ok) {
+        $('#loginMessage').textContent = 'Неверный логин или пароль.';
+        return;
+      }
+      showApp((await response.json()).user);
+    }
+
+    async function restoreSession() {
+      const response = await api('auth/me');
+      if (response.ok) showApp((await response.json()).user);
+    }
+
+    function showApp(user) {
+      $('#login').hidden = true;
+      $('#app').hidden = false;
+      $('#role').textContent = `— ${user.role}`;
+      load();
+    }
+
+    async function logout() {
+      await api('auth/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    async function load() {
+      const response = await api('admin/dashboard');
+      if (response.ok) { data = await response.json(); render(); }
+    }
+
+    function render() {
+      const rows = data[currentTab] || [];
+      $('#content').innerHTML = rows.map((row) => `<div class="card"><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><small>${row.phone || row.client || row.due_at || row.status || row.role || ''}</small></div>`).join('') || '<p>Нет данных</p>';
+    }
+
+    async function changePassword(event) {
+      event.preventDefault();
+      const password = $('#newPassword').value;
+      if (password.length < 8) return $('#passwordMessage').textContent = 'Пароль должен содержать минимум 8 символов.';
+      if (password !== $('#confirmPassword').value) return $('#passwordMessage').textContent = 'Пароли не совпадают.';
+      const response = await api('auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+      $('#passwordMessage').textContent = response.ok ? 'Пароль успешно изменён.' : 'Не удалось изменить пароль.';
+      $('#passwordMessage').className = response.ok ? 'success' : 'error';
+      if (response.ok) { $('#newPassword').value = ''; $('#confirmPassword').value = ''; }
+    }
+
+    $('#loginForm').addEventListener('submit', login);
+    $('#passwordForm').addEventListener('submit', changePassword);
+    $('#logoutButton').addEventListener('click', logout);
+    document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { currentTab = button.dataset.tab; document.querySelectorAll('.tab').forEach((item) => item.classList.remove('active')); button.classList.add('active'); render(); }));
+    restoreSession();
+  </script>
+</body>
+</html>
