@@ -6,7 +6,9 @@ export async function onRequestPost({ request, env }) {
 }
 export async function onRequestPatch({ request, env }) {
   if (!await requireAdmin(request, env)) return unauthorized();
-  const b=await request.json(); await env.DB.prepare('UPDATE tasks SET done=? WHERE id=?').bind(b.done?1:0,Number(b.id)).run(); return Response.json({ok:true});
+  const b=await request.json();
+  if (!['new','in_progress','done'].includes(b.status)) return Response.json({error:'invalid status'},{status:400});
+  await env.DB.prepare('UPDATE tasks SET status=?, done=? WHERE id=?').bind(b.status,b.status==='done'?1:0,Number(b.id)).run(); return Response.json({ok:true});
 }
 export async function onRequestDelete({ request, env }) {
   if (!await requireAdmin(request, env)) return unauthorized();

@@ -109,7 +109,7 @@
 
     function render() {
       const rows = data[currentTab] || [];
-      $('#content').innerHTML = rows.map((row) => `<div class="card"><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><small>${row.phone || row.client || row.due_at || row.status || row.role || ''}</small></div>`).join('') || '<p>Нет данных</p>';
+      $('#content').innerHTML = rows.map((row) => `<div class="card"><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><small>${row.phone || row.client || row.due_at || row.status || row.role || ''}</small>${currentTab === 'tasks' ? `<br><button onclick="changeTaskStatus(${row.id})">Статус: ${row.status || (row.done ? 'done' : 'new')}</button>` : ''}</div>`).join('') || '<p>Нет данных</p>';
     }
 
     async function changePassword(event) {
@@ -121,6 +121,13 @@
       $('#passwordMessage').textContent = response.ok ? 'Пароль успешно изменён.' : 'Не удалось изменить пароль.';
       $('#passwordMessage').className = response.ok ? 'success' : 'error';
       if (response.ok) { $('#newPassword').value = ''; $('#confirmPassword').value = ''; }
+    }
+
+    async function changeTaskStatus(id) {
+      const status = prompt('Статус: new, in_progress или done');
+      if (!['new', 'in_progress', 'done'].includes(status)) return;
+      await api('admin/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
+      load();
     }
 
     $('#loginForm').addEventListener('submit', login);
