@@ -118,8 +118,15 @@
       if (password.length < 8) return $('#passwordMessage').textContent = 'Пароль должен содержать минимум 8 символов.';
       if (password !== $('#confirmPassword').value) return $('#passwordMessage').textContent = 'Пароли не совпадают.';
       const response = await api('auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
-      $('#passwordMessage').textContent = response.ok ? 'Пароль успешно изменён.' : 'Не удалось изменить пароль.';
-      $('#passwordMessage').className = response.ok ? 'success' : 'error';
+      if (!response.ok) {
+        let message = 'Не удалось изменить пароль.';
+        try { const result = await response.json(); if (result.error) message = result.error; } catch (_) { }
+        $('#passwordMessage').textContent = message;
+        $('#passwordMessage').className = 'error';
+        return;
+      }
+      $('#passwordMessage').textContent = 'Пароль успешно изменён.';
+      $('#passwordMessage').className = 'success';
       if (response.ok) { $('#newPassword').value = ''; $('#confirmPassword').value = ''; }
     }
 
