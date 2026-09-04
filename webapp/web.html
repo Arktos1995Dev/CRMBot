@@ -35,7 +35,8 @@
     <h1>CRM <small id="role"></small></h1>
     <button id="logoutButton" class="secondary">Выйти</button>
 
-    <section class="password-box">
+    <button id="settingsButton" class="secondary">⚙️ Настройки</button>
+    <section id="settings" class="password-box" hidden>
       <h2>Смена пароля</h2>
       <form id="passwordForm">
         <input id="newPassword" type="password" placeholder="Новый пароль, минимум 8 символов" required>
@@ -125,6 +126,7 @@
     $('#loginForm').addEventListener('submit', login);
     $('#passwordForm').addEventListener('submit', changePassword);
     $('#logoutButton').addEventListener('click', logout);
+    $('#settingsButton').addEventListener('click', () => { $('#settings').hidden = !$('#settings').hidden; });
     document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { currentTab = button.dataset.tab; document.querySelectorAll('.tab').forEach((item) => item.classList.remove('active')); button.classList.add('active'); render(); }));
     restoreSession();
   </script>
