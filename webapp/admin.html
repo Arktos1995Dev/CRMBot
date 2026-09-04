@@ -113,6 +113,8 @@
     async function save(event) { event.preventDefault(); const body = Object.fromEntries(new FormData(event.target)); if (editId) body.id = editId; const response = await api('admin/' + tab, { method: editId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!response.ok) return alert('Ошибка сохранения'); closeForm(); load(); }
     async function removeItem(id) { if (!confirm('Удалить запись?')) return; await api('admin/' + tab + '?id=' + id, { method: 'DELETE' }); load(); }
 
+    const originalOpenForm = openForm;
+    openForm = function(row = {}) { originalOpenForm(row); if (tab === 'tasks') { const select = document.createElement('select'); select.name = 'status'; select.innerHTML = '<option value="new">Новая</option><option value="in_progress">В работе</option><option value="done">Выполнена</option>'; const label = document.createElement('label'); label.className = 'field'; label.textContent = 'Статус'; label.appendChild(select); document.querySelector('#recordForm .form-grid').appendChild(label); if (row.status) select.value = row.status; } };
     $('#loginForm').onsubmit = login; $('#logoutButton').onclick = logout; $('#search').oninput = render; $('#addButton').onclick = () => openForm(); document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => { tab = button.dataset.tab; document.querySelectorAll('[data-tab]').forEach(item => item.classList.remove('active')); button.classList.add('active'); closeForm(); render(); }); restoreSession();
   </script>
 </body>
