@@ -7,7 +7,15 @@ export async function onRequestPost({ request, env }) {
 }
 export async function onRequestPatch({ request, env }) {
   if (!await requireAdmin(request, env)) return unauthorized();
-  const b=await request.json(); await env.DB.prepare('UPDATE users SET active=? WHERE id=?').bind(b.active?1:0,Number(b.id)).run(); return Response.json({ok:true});
+  const b=await request.json();
+  if (!b.id) return Response.json({error:'id required'},{status:400});
+  if (b.role && !['manager','staff','admin'].includes(b.role)) return Response.json({error:'invalid role'},{status:400});
+  if (b.role || b.name !== undefined) {
+    await env.DB.prepare('UPDATE users SET full_name=COALESCE(?,full_name), role=COALESCE(?,role) WHERE id=?').bind(b.name || null,b.role || null,Number(b.id)).run();
+  } else if (b.active !== undefined) {
+    await env.DB.prepare('UPDATE users SET active=? WHERE id=?').bind(b.active?1:0,Number(b.id)).run();
+  }
+  return Response.json({ok:true});
 }
 export async function onRequestDelete({ request, env }) {
   if (!await requireAdmin(request, env)) return unauthorized();
