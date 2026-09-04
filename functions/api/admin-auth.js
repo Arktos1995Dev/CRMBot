@@ -1,0 +1,2 @@
+export async function requireAdmin(request, env) { const c=request.headers.get('Cookie')||'',m=c.match(/(?:^|;\s*)crm_session=([^;]+)/); if(!m)return null; const u=await env.DB.prepare("SELECT u.id,u.full_name,u.role,u.active FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>datetime('now')").bind(m[1]).first(); return u&&u.active&&u.role==='admin'?u:null; }
+export function unauthorized(){return Response.json({error:'Unauthorized'},{status:401})}
