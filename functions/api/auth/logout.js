@@ -1,0 +1,1 @@
+export async function onRequestPost({request,env}){const c=request.headers.get('Cookie')||'',m=c.match(/crm_session=([^;]+)/);if(m)await env.DB.prepare('DELETE FROM auth_sessions WHERE id=?').bind(m[1]).run();return new Response(null,{status:204,headers:{'Set-Cookie':'crm_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'}})}
