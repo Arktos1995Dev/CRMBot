@@ -109,7 +109,7 @@
 
     function render() {
       const rows = data[currentTab] || [];
-      $('#content').innerHTML = rows.map((row) => `<div class="card"><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><small>${row.phone || row.client || row.due_at || row.status || row.role || ''}</small>${currentTab === 'tasks' ? `<br><button onclick="changeTaskStatus(${row.id})">Статус: ${row.status || (row.done ? 'done' : 'new')}</button>` : ''}</div>`).join('') || '<p>Нет данных</p>';
+      $('#content').innerHTML = rows.map((row) => `<div class="card"><b>#${row.id} ${row.name || row.title || row.text || row.full_name}</b><br><small>${row.phone || row.client || row.due_at || row.status || row.role || ''}</small>${currentTab === 'tasks' ? `<br><label>Статус: <select onchange="changeTaskStatus(${row.id}, this.value)"><option value="new" ${(row.status || (row.done ? 'done' : 'new')) === 'new' ? 'selected' : ''}>Новая</option><option value="in_progress" ${row.status === 'in_progress' ? 'selected' : ''}>В работе</option><option value="done" ${(row.status || (row.done ? 'done' : 'new')) === 'done' ? 'selected' : ''}>Выполнена</option></select></label>` : ''}</div>`).join('') || '<p>Нет данных</p>';
     }
 
     async function changePassword(event) {
@@ -123,8 +123,7 @@
       if (response.ok) { $('#newPassword').value = ''; $('#confirmPassword').value = ''; }
     }
 
-    async function changeTaskStatus(id) {
-      const status = prompt('Статус: new, in_progress или done');
+    async function changeTaskStatus(id, status) {
       if (!['new', 'in_progress', 'done'].includes(status)) return;
       await api('admin/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
       load();
